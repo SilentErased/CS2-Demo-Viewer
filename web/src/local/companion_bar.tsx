@@ -62,7 +62,7 @@ export function CompanionBar({ id, map, radar_only, needs_assets, on_assets_sett
   const target_index = players?.findIndex((player) => player.steamid === target) ?? -1
   const voice_index = players?.findIndex((player) => player.steamid === voice_id) ?? -1
   const voice_team = players?.[voice_index]?.team_by_round[round]
-  const voice = use_voice(pack, voice_index, gain_level)
+  const voice = use_voice(pack, voice_index, gain_level, panel === 'voice')
   const round_packets = pack?.voice?.rounds[round] ?? []
   const round_speakers = new Set(round_packets.map((packet) => packet.player))
   const matching_team_audio = voice_team && round_packets.some((packet) => {
@@ -118,6 +118,10 @@ export function CompanionBar({ id, map, radar_only, needs_assets, on_assets_sett
     <a className="local_brand" href="/"><img src="/cs2-logo.svg" width="29" height="29" alt="" /> CS2 Tactical</a>
     {map && <span className="local_map">{mapName(map)}</span>}
     {needs_assets && <AssetSetup id={id} on_settled={on_assets_settled} />}
+    {voice.loading && <span className="local_top_progress" title="Decoding recorded voice">
+      <progress aria-label="Voice decoding progress" max={voice.progress.total || 1} value={voice.progress.done} />
+      <small>Voice {Math.floor(voice.progress.done / Math.max(1, voice.progress.total) * 100)}%</small>
+    </span>}
     <div className="local_actions">
       {review && <button type="button" onClick={close_review}>Exit review</button>}
       {lineup && <button type="button" onClick={() => {
@@ -191,7 +195,7 @@ export function CompanionBar({ id, map, radar_only, needs_assets, on_assets_sett
               }} />
             </label>
             {voice.enabled && voice.audio_state !== 'running' && <button type="button" onClick={voice.resume}>Resume audio</button>}
-            {voice.loading && <p role="status">Decoding voice for this round…</p>}
+            {voice.loading && <p role="status">Decoding voice · {voice.progress.done}/{voice.progress.total} packets · {voice.progress.total - voice.progress.done} left</p>}
             {!round_speakers.size ? <p>No attributed voice packets in this round.</p> :
               voice_index >= 0 && voice.filter !== 'all' && !matching_team_audio && <p>No recorded voice matched this team in this round. Try Everyone recorded.</p>}
             <div className="voice_speakers">

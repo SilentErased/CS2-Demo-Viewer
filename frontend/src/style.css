@@ -79,3 +79,16 @@ dialog p { margin: 10px 0 0; font-size: 14px; line-height: 1.45; }
 .confirm_actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
 .confirm_actions .secondary { margin: 0; }
 .danger { background: #f29190; color: #150304; border: 1px solid #f29190; border-radius: 5px; padding: 8px 12px; font-size: 13px; font-weight: 500; }
+
+.storage_settings { max-width: 970px; }
+.storage_settings > p { margin: 9px 0 16px; }
+.storage_paths { display: grid; gap: 7px; margin: 12px 0; color: #b0b0b0; font-size: 13px; }
+.storage_paths dt { color: #eee; font-weight: 500; }
+.storage_paths dd { margin: 0; overflow-wrap: anywhere; }
+.storage_groups { border: 1px solid #2d2d2d; border-radius: 5px; }
+.storage_row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid #2d2d2d; }
+.storage_row:last-child { border-bottom: 0; }
+.storage_row > svg { color: #e9b669; }
+.storage_row h2 { font-size: 14px; font-weight: 500; }
+.storage_row p { margin: 4px 0 0; font-size: 13px; }
+.storage_row button { margin: 0; }

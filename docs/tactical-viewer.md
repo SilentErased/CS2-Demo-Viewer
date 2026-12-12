@@ -14,6 +14,18 @@ Open [localhost:38472](http://localhost:38472). Drop a raw demo or a gzip, Zstan
 
 Use `-headless` for servers without a desktop tray. The default match directory is the OS user configuration directory under `cs2viewer/matches`. Set `-data` to use a different directory. The embedded frontend and parser ship together in the executable. The companion listens on IPv4 loopback.
 
+## Windows installer
+
+Run `CS2-Tactical-Setup.exe` and open **CS2 Tactical** from the Start menu. The installer includes the viewer, export scripts and optional FACEIT extension files. It installs per user and leaves the existing `%APPDATA%\cs2viewer\matches` library intact. The installed viewer uses `%LOCALAPPDATA%\CS2 Tactical\assets` for export data. To reuse a previous portable export, copy its `assets` contents there before starting a replay. Use **Settings** to confirm the active paths. Close a running companion before installing an update.
+
+The installer does not enable Windows features. Keep Steam and CS2 installed, and set up Ubuntu in WSL for 3D. The export downloads missing dependencies on first use. The first weapon export uses multi-file batches and retries missing individual models. The viewer reports asset groups and weapon attempts as they finish. **Voice** shows the current round's processed packet count, and the viewer reuses the decoded audio of recent rounds during the session.
+
+To package an already built Windows companion using NSIS 3.09 or later:
+
+```sh
+bash installer/build-windows.sh /path/to/cs2viewer.exe /path/to/CS2-Tactical-Setup.exe
+```
+
 ## Repository layout
 
 ```text

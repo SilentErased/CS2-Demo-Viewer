@@ -56,3 +56,11 @@ func TestExportProgressAcrossWrites(t *testing.T) {
 		t.Fatalf("stage = %q", stage)
 	}
 }
+
+func TestMaintenanceCannotClearActiveExport(t *testing.T) {
+	setup := New(t.TempDir())
+	setup.busy = "de_mirage"
+	if removed, err := setup.Clear("maps"); removed != 0 || err != ErrExportActive {
+		t.Fatalf("unexpected active export maintenance result: %d %v", removed, err)
+	}
+}

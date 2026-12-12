@@ -141,7 +141,7 @@ step() {
   if ((local_export)); then printf '[asset-stage] %s\n' "$label"; fi
   offset=$(stat -c %s "$log")
   printf -- '--- %s %s: %s\n' "$(date -u +%FT%TZ)" "$label" "$*" >> "$log"
-  "$@" >> "$log" 2>&1 || rc=$?
+  CS2VIEWER_PROGRESS_STREAM="$local_export" "$@" 8>&1 >> "$log" 2>&1 || rc=$?
   local secs=$((SECONDS - t0))
   if ((rc == 0)); then
     say "  $label: ok (${secs}s)"
@@ -230,6 +230,12 @@ run0=$SECONDS
 say "build-assets.sh $(date -u +%FT%TZ): ${list[*]}$(printf ' + %s' "${kinds[@]}"); CS2 build $CS2_BUILD; ASSETS_DIR=$ASSETS_DIR${force[*]:+ (--force)}"
 ok=()
 failed=()
+completed=0
+total=$((${#list[@]}+${#kinds[@]}+1))
+group_progress() {
+  if ((local_export)); then printf '[asset-groups] %s %s\n' "$completed" "$total"; fi
+}
+group_progress
 
 for map in "${list[@]}"; do
   t0=$SECONDS
@@ -241,6 +247,8 @@ for map in "${list[@]}"; do
     say "FAIL $map at $failed_step ($((SECONDS - t0))s)"
     failed+=("$map")
   fi
+  completed=$((completed+1))
+  group_progress
 done
 
 for kind in "${kinds[@]}"; do
@@ -252,6 +260,8 @@ for kind in "${kinds[@]}"; do
     say "FAIL $kind at $failed_step ($((SECONDS - t0))s)"
     failed+=("$kind")
   fi
+  completed=$((completed+1))
+  group_progress
 done
 
 if ! step "manifest.mjs root" node "$tools/manifest.mjs" root; then
@@ -259,5 +269,7 @@ if ! step "manifest.mjs root" node "$tools/manifest.mjs" root; then
   failed+=(root)
 fi
 
+completed=$((completed+1))
+group_progress
 say "done in $((SECONDS - run0))s: ok ${ok[*]:-none}; failed ${failed[*]:-none}; log $log"
 ((${#failed[@]} == 0)) || exit 1

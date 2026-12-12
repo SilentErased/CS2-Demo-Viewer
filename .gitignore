@@ -20,5 +20,6 @@ tools/.companion-install.lock
 *.dem.gz
 *.dem.zst
 *.dem.bz2
+/showcase.mp4
 /data/
 /backend/coverage.out

@@ -23,10 +23,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 echo "$vmdl" >> "$RIP_CALLS"
-dir="$out/\${vmdl%/*}"
-mkdir -p "$dir"
-printf 'glb of %s' "$vmdl" > "$dir/$(basename "$vmdl" .vmdl_c).glb"
-echo "exported $vmdl"
+IFS=, read -ra inputs <<< "$vmdl"
+for item in "\${inputs[@]}"; do
+  if ((\${#inputs[@]} > 1)) && [[ "$item" == "$RIP_BATCH_MISSING" ]]; then continue; fi
+  dir="$out/\${item%/*}"
+  mkdir -p "$dir"
+  printf 'glb of %s' "$item" > "$dir/$(basename "$item" .vmdl_c).glb"
+  echo "exported $item"
+done
 `;
 
 let root;
@@ -72,6 +76,18 @@ describe('rip-weapons.sh', () => {
     expect(json.cs2Build).toBe(BUILD);
     expect(Object.keys(json.models)).toEqual([...MODEL_NAMES]);
     expect(json.models.defuser).toEqual({ vmdl: MODEL_PATHS.defuser, glb: glbOf('defuser') });
+  });
+
+  test('local export batches models and retries just the missing model', () => {
+    env.CS2VIEWER_LOCAL_EXPORT = '1';
+    env.RIP_BATCH_MISSING = MODEL_PATHS.ak47;
+    const result = rip();
+    expect(result.status, result.stderr).toBe(0);
+    expect(called().length).toBe(Math.ceil(MODEL_NAMES.length / 12) + 1);
+    expect(called().filter((call) => call === MODEL_PATHS.ak47)).toHaveLength(1);
+    expect(result.stdout).toContain(`[asset-items] ${MODEL_NAMES.length} ${MODEL_NAMES.length} Weapons`);
+    const record = JSON.parse(fs.readFileSync(path.join(raw, 'rip.json'), 'utf8'));
+    expect(Object.keys(record.models)).toEqual([...MODEL_NAMES]);
   });
 
   test('a rip of this build missing a model exports that model alone and adds it, touching nothing else', () => {

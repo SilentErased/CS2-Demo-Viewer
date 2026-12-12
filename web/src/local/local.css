@@ -123,3 +123,8 @@
 @font-face { font-family: Roboto; src: url('/fonts/roboto-cyrillic-400-normal.woff2'); font-weight: 400; font-display: swap; unicode-range: U+0400-052F; }
 @font-face { font-family: Roboto; src: url('/fonts/roboto-cyrillic-500-normal.woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0400-052F; }
 :root[data-companion] { --mono: Roboto, Arial, sans-serif; --sans: Roboto, Arial, sans-serif; }
+
+.local_top_progress { display: inline-grid; align-content: center; gap: 2px; margin-left: 6px; min-width: 65px; }
+.local_top_progress progress { width: 75px; height: 6px; accent-color: #e6ad58; }
+.local_top_progress small { font-size: 10px; color: #c9c0ae; white-space: nowrap; }
+@media (max-width: 760px) { .local_top_progress { display: none; } }

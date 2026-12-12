@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +19,15 @@ import (
 
 var map_name = regexp.MustCompile(`^[a-z][a-z0-9_]{1,63}$`)
 
+type Progress struct {
+	Done  int    `json:"done"`
+	Total int    `json:"total"`
+	Label string `json:"label,omitempty"`
+}
+
 type State struct {
+	Groups         Progress `json:"groups"`
+	Items          Progress `json:"items"`
 	Status         string   `json:"status"`
 	Message        string   `json:"message,omitempty"`
 	Stage          string   `json:"stage,omitempty"`
@@ -29,6 +38,8 @@ type State struct {
 }
 
 type Setup struct {
+	groups  Progress
+	items   Progress
 	mu      sync.Mutex
 	states  map[string]State
 	busy    string
@@ -156,6 +167,7 @@ func (s *Setup) status_locked(level string) State {
 		state.Status = "building"
 		state.Stage = s.stage
 		state.Elapsed = int(time.Since(s.started).Seconds())
+		state.Groups, state.Items = s.groups, s.items
 		return state
 	}
 	if len(state.Missing) == 0 {
@@ -194,6 +206,7 @@ func (s *Setup) Start(ctx context.Context, level string, retry bool) State {
 	}
 	s.busy = level
 	s.stage = "Finding Steam and checking export tools"
+	s.groups, s.items = Progress{}, Progress{}
 	s.started = time.Now()
 	go func() {
 		state := s.export(ctx, level, retry)
@@ -265,6 +278,15 @@ func (s *Setup) export(parent context.Context, level string, retry bool) State {
 	tail := log_tail{on_stage: func(stage string) {
 		s.mu.Lock()
 		s.stage = stage
+		s.items = Progress{}
+		s.mu.Unlock()
+	}, on_progress: func(kind string, value Progress) {
+		s.mu.Lock()
+		if kind == "groups" {
+			s.groups = value
+		} else {
+			s.items = value
+		}
 		s.mu.Unlock()
 	}}
 	output := io.MultiWriter(file, &tail)
@@ -284,9 +306,10 @@ func (s *Setup) export(parent context.Context, level string, retry bool) State {
 }
 
 type log_tail struct {
-	data      []byte
-	remaining []byte
-	on_stage  func(string)
+	data        []byte
+	remaining   []byte
+	on_stage    func(string)
+	on_progress func(string, Progress)
 }
 
 func (t *log_tail) Write(p []byte) (int, error) {
@@ -301,8 +324,23 @@ func (t *log_tail) Write(p []byte) (int, error) {
 			break
 		}
 		t.remaining = []byte(rest)
-		if stage, ok := strings.CutPrefix(strings.TrimSpace(line), "[asset-stage] "); ok && t.on_stage != nil {
+		line = strings.TrimSpace(line)
+		if stage, ok := strings.CutPrefix(line, "[asset-stage] "); ok && t.on_stage != nil {
 			t.on_stage(stage)
+		}
+		if t.on_progress != nil {
+			fields := strings.Fields(line)
+			if len(fields) >= 3 && (fields[0] == "[asset-groups]" || fields[0] == "[asset-items]") {
+				done, err_done := strconv.Atoi(fields[1])
+				total, err_total := strconv.Atoi(fields[2])
+				if err_done == nil && err_total == nil && done >= 0 && total > 0 && done <= total {
+					kind := "items"
+					if fields[0] == "[asset-groups]" {
+						kind = "groups"
+					}
+					t.on_progress(kind, Progress{Done: done, Total: total, Label: strings.Join(fields[3:], " ")})
+				}
+			}
 		}
 	}
 	if len(t.remaining) > 4096 {

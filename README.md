@@ -34,15 +34,12 @@ For playback in the app, save the same video as `showcase.mp4` beside the execut
 
 ## Getting Started
 
-1. Extract the Windows package. Keep your existing `assets/` folder beside the new companion.
-2. Start the viewer and open [localhost:38472](http://localhost:38472).
+1. Run `CS2-Tactical-Setup.exe`, then open **CS2 Tactical** from the Windows Start menu.
+2. Visit [localhost:38472](http://localhost:38472) if the browser is closed.
+3. Open **My player** and confirm the detected profile or enter your SteamID64. The companion uses it to match players in your local demos.
+4. Import a demo in **Demos**. **Economy & IGL** opens the current round's buy and calls. Open the full radar and select **Draw** to annotate a round.
 
-```cmd
-.\cs2viewer-auto.exe -headless -assets .\assets
-```
-
-3. Open **My player** and confirm the detected profile or enter your SteamID64. The companion reads the local Steam profile list, then uses the SteamID to match players in your demos.
-4. Import a demo or choose one in **Demos**. The trash button removes the saved copy from the library. **Economy & IGL** opens the current round's buy and calls. Open the full radar and select **Draw** to annotate a round.
+**Settings** shows storage paths and lets you clear the demo library, calculated score cache, raw exports, maps, player models, weapons, sounds and effects. Uninstalling leaves the demo library and exported assets on disk.
 
 Full 3D exports use your Steam installation of CS2 and an Ubuntu WSL distribution on Windows. Radar playback remains available while the export runs. Older imports can backfill scores. Reimport a demo for denser grenade tracks. Physics between samples is approximate and gaps remain when the demo has insufficient positions. Buy assessments and round calls are review heuristics based on available data. [Full setup, source build, and API](docs/tactical-viewer.md)
 

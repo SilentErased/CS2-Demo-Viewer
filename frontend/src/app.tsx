@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowRight, CircleHelp, Clapperboard, Database, FileUp, Library, LoaderCircle, Search, Trash2, UserRound, Video } from 'lucide-react'
+import { ArrowDownToLine, ArrowRight, CircleHelp, Clapperboard, Database, FileUp, Library, LoaderCircle, Search, Settings, Trash2, UserRound, Video } from 'lucide-react'
 import { request, upload, wait_for_import } from './api'
+import { StorageSettings } from './storage_settings'
 import type { import_status, player } from './types'
 
 type match_result = { score: [number, number]; rosters: [string[], string[]] }
 type library_match = { id: string; map: string; rounds: number; imported_at: string; players: player[]; result?: match_result | null }
 type steam_identity = { active: string; profiles: player[] }
-type view = 'library' | 'profile' | 'showcase'
+type view = 'library' | 'profile' | 'showcase' | 'settings'
 const personal_key = 'cs2viewer_identity'
 const map_label = (map: string) => map.replace(/^de_/, '').replace(/(^|_)([a-z])/g, (_, a, b) => (a ? ' ' : '') + b.toUpperCase())
 const navigation = [
   { id: 'library', title: 'Demos', Icon: Library },
   { id: 'profile', title: 'My player', Icon: UserRound },
-  { id: 'showcase', title: 'Showcase', Icon: Clapperboard }
+  { id: 'showcase', title: 'Showcase', Icon: Clapperboard },
+  { id: 'settings', title: 'Settings', Icon: Settings }
 ] as const
 
 function outcome(result: match_result | null | undefined, id: string) {
@@ -199,6 +201,7 @@ export function App() {
           <button type="submit" className="primary">Save player</button>
         </form>
       </div>}
+      {screen === 'settings' && <StorageSettings on_demos_removed={() => load()} />}
       {screen === 'showcase' && <div className="profile"><h1>Showcase</h1>{video
         ? <video controls preload="metadata" src="/showcase.mp4" />
         : <p>{video === null ? 'Checking for video…' : 'Place showcase.mp4 beside the companion to play it here.'}</p>}</div>}

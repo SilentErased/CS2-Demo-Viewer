@@ -67,6 +67,16 @@ func New(ctx context.Context, data, assets, port string, site fs.FS) (http.Handl
 	s := &Server{context: ctx, data: data, assets: assets, site: site, port: port, jobs: map[string]*job{}, slots: make(chan struct{}, 1), analysis_slots: make(chan struct{}, 1)}
 	mux := http.NewServeMux()
 	setup := assetsetup.New(assets)
+	mux.HandleFunc("POST /api/storage/clear/{group}", func(w http.ResponseWriter, r *http.Request) { s.clear_storage(w, r, setup) })
+	mux.HandleFunc("GET /api/storage", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Origin") != "" && r.Header.Get("Origin") != "http://"+r.Host {
+			fail(w, 403, "use the local viewer to read storage paths")
+			return
+		}
+		dir, _ := filepath.Abs(s.assets)
+		data_dir, _ := filepath.Abs(s.data)
+		send(w, 200, map[string]string{"assets": dir, "matches": data_dir})
+	})
 	mux.HandleFunc("GET /api/matches/{id}/3d", func(w http.ResponseWriter, r *http.Request) {
 		match, _, ok := s.match(w, r)
 		if ok {

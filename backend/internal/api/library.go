@@ -128,7 +128,11 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 		if result == nil {
 			result = saved_result(folder)
 		}
-		entries = append(entries, library_entry{m.ID, m.Map, len(m.Rounds), file.ModTime(), result, m.Players})
+		players := m.Players
+		if players == nil {
+			players = []model.Player{}
+		}
+		entries = append(entries, library_entry{m.ID, m.Map, len(m.Rounds), file.ModTime(), result, players})
 	}
 	slices.SortFunc(entries, func(a, b library_entry) int { return b.Imported.Compare(a.Imported) })
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))

@@ -111,28 +111,61 @@ rip_begin "$dest"
 start=$SECONDS
 models_json=""
 succeeded=()
-for name in "${todo[@]}"; do
-  vmdl="${vmdl_of[$name]}"
+weapon_args=(--gltf_export_format glb --gltf_export_materials --gltf_textures_adapt --gltf_export_animations --game "$game_dir/gameinfo.gi")
+
+collect_weapon() {
+  local name="$1" out="$2" vmdl="${vmdl_of[$1]}" file model_dir
   file="$(basename -- "$vmdl" .vmdl_c)"
-  out="$rip_tmp/export-$name"
-  mkdir -- "$out"
-  args=(-i "$pak" -f "$vmdl" -d -o "$out" --gltf_export_format glb --gltf_export_materials
-    --gltf_textures_adapt --gltf_export_animations --game "$game_dir/gameinfo.gi")
   model_dir="$out/${vmdl%/*}"
-  if [[ "${CS2VIEWER_LOCAL_EXPORT:-0}" == 1 ]]; then
-    if ! rip_cli_try "$name ($vmdl)" "${args[@]}" || [[ ! -s "$model_dir/$file.glb" ]]; then
-      printf 'warning: no export for %s (%s)\n' "$name" "$vmdl" >&2
-      continue
-    fi
-  else
-    rip_cli "$name ($vmdl)" "${args[@]}"
-    [[ -s "$model_dir/$file.glb" ]] || die "export produced no $file.glb for $name (expected '${vmdl%/*}/$file.glb')"
-  fi
+  [[ -s "$model_dir/$file.glb" ]] || return 1
+  mv -- "$model_dir" "$rip_tmp/$name" || return 1
   succeeded+=("$name")
-  mv -- "$model_dir" "$rip_tmp/$name"
-  rm -rf -- "$out"
   models_json+="$name"$'\t'"$vmdl"$'\t'"$name/$file.glb"$'\n'
-done
+}
+
+weapon_progress() {
+  printf '[asset-items] %s %s Weapons\n' "$1" "${#todo[@]}"
+  if [[ "${CS2VIEWER_PROGRESS_STREAM:-0}" == 1 ]]; then
+    printf '[asset-items] %s %s Weapons\n' "$1" "${#todo[@]}" >&8
+  fi
+}
+
+if [[ "${CS2VIEWER_LOCAL_EXPORT:-0}" == 1 ]]; then
+  for ((offset=0; offset<${#todo[@]}; offset+=12)); do
+    batch=("${todo[@]:offset:12}")
+    filters=()
+    for name in "${batch[@]}"; do filters+=("${vmdl_of[$name]}"); done
+    weapon_progress "$offset"
+    out="$rip_tmp/batch-$offset"
+    mkdir -- "$out"
+    rip_cli_try "weapons $((offset+1))-$((offset+${#batch[@]}))" -i "$pak" -d -o "$out" -e vmdl_c \
+      -f "$(IFS=,; printf '%s' "${filters[*]}")" "${weapon_args[@]}" || true
+    completed="$offset"
+    for name in "${batch[@]}"; do
+      if ! collect_weapon "$name" "$out"; then
+        retry="$rip_tmp/export-$name"
+        mkdir -- "$retry"
+        vmdl="${vmdl_of[$name]}"
+        if ! rip_cli_try "$name ($vmdl)" -i "$pak" -d -o "$retry" -f "$vmdl" "${weapon_args[@]}" || ! collect_weapon "$name" "$retry"; then
+          printf 'warning: no export for %s (%s)\n' "$name" "$vmdl" >&2
+        fi
+        rm -rf -- "$retry"
+      fi
+      completed=$((completed+1))
+      weapon_progress "$completed"
+    done
+    rm -rf -- "$out"
+  done
+else
+  for name in "${todo[@]}"; do
+    vmdl="${vmdl_of[$name]}"
+    out="$rip_tmp/export-$name"
+    mkdir -- "$out"
+    rip_cli "$name ($vmdl)" -i "$pak" -d -o "$out" -f "$vmdl" "${weapon_args[@]}"
+    collect_weapon "$name" "$out" || die "export produced no GLB for $name ($vmdl)"
+    rm -rf -- "$out"
+  done
+fi
 
 if [[ "$mode" == "full" && "${#succeeded[@]}" == 0 ]]; then die "Source2Viewer did not export any weapon models"; fi
 
@@ -178,4 +211,4 @@ node -e '
 
 rip_commit
 printf '%s: %d weapon(s) ripped in %ds into %s (CS2 build %s, VRF %s)\n' \
-  "$(basename -- "$0")" "${#names[@]}" "$((SECONDS - start))" "$dest" "$CS2_BUILD" "$vrf_version" >&2
+  "$(basename -- "$0")" "${#succeeded[@]}" "$((SECONDS - start))" "$dest" "$CS2_BUILD" "$vrf_version" >&2
