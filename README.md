@@ -16,7 +16,11 @@ Review Counter-Strike 2 demos locally. Follow the calls, compare team buys, and 
 
 ## Showcase
 
-<video src="showcase.mp4" controls preload="metadata" width="100%"></video>
+[![CS2 Tactical showcase preview](docs/screenshots/first-person.jpg)](render.mp4)
+
+[Watch the showcase (MP4)](render.mp4)
+
+For playback in the app, save the same video as `showcase.mp4` beside the executable and open the **Showcase** tab.
 
 ## Features
 
@@ -38,7 +42,7 @@ Review Counter-Strike 2 demos locally. Follow the calls, compare team buys, and 
 ```
 
 3. Open **My player** and confirm the detected profile or enter your SteamID64. The companion reads the local Steam profile list, then uses the SteamID to match players in your demos.
-4. Import a demo or choose one in **Demos**. **Economy & IGL** opens the current round's buy and calls. Open the full radar and select **Draw** to annotate a round.
+4. Import a demo or choose one in **Demos**. The trash button removes the saved copy from the library. **Economy & IGL** opens the current round's buy and calls. Open the full radar and select **Draw** to annotate a round.
 
 Full 3D exports use your Steam installation of CS2 and an Ubuntu WSL distribution on Windows. Radar playback remains available while the export runs. Older imports can backfill scores. Reimport a demo for denser grenade tracks. Physics between samples is approximate and gaps remain when the demo has insufficient positions. Buy assessments and round calls are review heuristics based on available data. [Full setup, source build, and API](docs/tactical-viewer.md)
 
