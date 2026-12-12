@@ -1,0 +1,133 @@
+/* Camera tabs, as the site's tabs: the camera mode (POV or Free) filled white with black text.
+   Auto, Radar and Highlights are toggles, not modes: on, they are crimson words over a crimson
+   edge, so the row never shows more than one white tab. */
+/* As tall as the camera row (DemoView's --cam-h) and in step with the HUD's size, as the round
+   bar beside it is: on a big screen it grows with the rest. */
+.bar {
+  display: flex;
+  height: var(--cam-h, var(--ctl-h));
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel-strong);
+  font-size: max(var(--fs-body), var(--hud-size, 13px));
+  pointer-events: auto;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0 0.9em;
+  border: 0;
+  background: transparent;
+  color: var(--text-mute);
+  font-size: 1em;
+  cursor: pointer;
+  transition:
+    background var(--ease),
+    color var(--ease);
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .mode[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--text);
+    color: #000;
+  }
+
+  .toggle[aria-pressed='true']:hover:not(:disabled) {
+    color: var(--brand-ink);
+  }
+}
+
+.mode[aria-pressed='true'] {
+  background: var(--text);
+  color: #000;
+  font-weight: 600;
+}
+
+.mode[aria-pressed='true'] .key {
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.toggle[aria-pressed='true'] {
+  color: var(--brand-ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--brand);
+}
+
+.toggle[aria-pressed='true'] .key {
+  color: var(--brand-ink);
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.divider {
+  width: 1px;
+  background: var(--line-soft);
+}
+
+.key {
+  font-family: var(--mono);
+  font-size: max(var(--fs-label), 0.8em);
+  color: var(--text-mute);
+}
+
+/* Compact (the narrow layout): closer buttons, without their keys, in the screen's width. */
+.bar[data-compact='true'] {
+  max-width: 100%;
+}
+
+.bar[data-compact='true'] .button {
+  justify-content: center;
+  min-width: 2.5em;
+  padding: 0 0.55em;
+  font-size: var(--fs-dense);
+}
+
+/* A finger's target: 44 px across, as the row is high. */
+@media (pointer: coarse) {
+  .bar[data-compact='true'] .button {
+    min-width: 44px;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Chat, wide: the word and its key, or under 1366 px its glyph alone, so the row stays as short
+   as it was before Chat joined it and the round bar keeps its place beside it at 1280 px
+   (DemoView's `data-stack`). */
+.wordy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.tight {
+  display: none;
+}
+
+@media (max-width: 1365px) {
+  .bar:not([data-compact='true']) .wordy {
+    display: none;
+  }
+
+  .bar:not([data-compact='true']) .tight {
+    display: inline-flex;
+  }
+}

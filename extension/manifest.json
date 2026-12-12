@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "CS2 Demo Viewer for FACEIT",
+  "version": "1.0.0",
+  "description": "Send a FACEIT match replay to the local CS2 companion.",
+  "permissions": ["downloads", "storage"],
+  "host_permissions": ["http://localhost:38472/*", "https://api.faceit.com/*", "https://*.faceit-cdn.net/*"],
+  "web_accessible_resources": [
+    { "resources": ["fonts/fira_code_bold.woff2"], "matches": ["https://faceit.com/*", "https://www.faceit.com/*"] }
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://faceit.com/*", "https://www.faceit.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://faceit.com/*", "https://www.faceit.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

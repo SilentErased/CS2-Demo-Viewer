@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CS2 tactical mistake",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "code", "severity", "feedback", "player_id", "related_ids", "round", "tick", "review_tick", "seconds", "evidence"],
+  "properties": {
+    "id": { "type": "string" },
+    "code": {
+      "enum": ["MISSED_TRADE", "DRY_PEEK_AWP", "GREEDY_REPEEK", "UTILITY_IN_HAND", "FULL_UTIL_DEATH", "ISOLATED_DEATH", "BAD_RELOAD_TIMING", "FORCE_BUY_DESYNC", "MOVING_INACCURACY", "POST_PLANT_THROW", "BLIND_DEATH", "EXPOSED_WHILE_FLASHED", "AIRBORNE_RIFLE_SHOT", "EMPTY_MAGAZINE_DUEL", "BOMB_CLOCK_EXPIRED", "OVERPEEK_MULTIPLE_ANGLES", "WEAPON_SWAP_OPTION"]
+    },
+    "severity": { "enum": ["Critical", "Major", "Minor"] },
+    "feedback": { "type": "string" },
+    "player_id": { "type": "string", "pattern": "^([0-9]{17}|bot_-?[0-9]+)$" },
+    "related_ids": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+    "round": { "type": "integer", "minimum": 1 },
+    "tick": { "type": "integer" },
+    "review_tick": { "type": "integer" },
+    "seconds": { "type": "number", "minimum": 0 },
+    "evidence": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] } }
+  }
+}

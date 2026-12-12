@@ -1,0 +1,25 @@
+{
+  "map": "de_mirage",
+  "posX": -3230.0,
+  "posY": 1713.0,
+  "scale": 5.0,
+  "size": 1024,
+  "sections": [
+    {
+      "name": "default",
+      "image": "radar.png",
+      "altitudeMin": -10000,
+      "altitudeMax": 20000
+    }
+  ],
+  "ctSpawn": null,
+  "tSpawn": null,
+  "bombA": null,
+  "bombB": null,
+  "inset": {
+    "left": 0,
+    "right": 0,
+    "top": 0,
+    "bottom": 0
+  }
+}

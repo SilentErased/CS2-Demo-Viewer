@@ -1,0 +1,13 @@
+{
+  "radar_only": true,
+  "files": {
+    "radar.png": {
+      "bytes": 91324,
+      "sha256": "815b216833b94b64e19519ff2f263f49b96de7e9fd09c7e93ab31a8c53b1e856"
+    },
+    "overview.json": {
+      "bytes": 385,
+      "sha256": "ace23d6ad21cc09ea8b3000f7447ff6d47a5574efa301e1b35e601381e6307b0"
+    }
+  }
+}

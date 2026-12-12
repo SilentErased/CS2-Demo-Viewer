@@ -1,0 +1,31 @@
+{
+  "map": "de_vertigo",
+  "posX": -3168.0,
+  "posY": 1762.0,
+  "scale": 4.0,
+  "size": 1024,
+  "sections": [
+    {
+      "name": "default",
+      "image": "radar.png",
+      "altitudeMin": 11700.0,
+      "altitudeMax": 20000
+    },
+    {
+      "name": "lower",
+      "image": "radar_lower.png",
+      "altitudeMin": -10000,
+      "altitudeMax": 11700.0
+    }
+  ],
+  "ctSpawn": null,
+  "tSpawn": null,
+  "bombA": null,
+  "bombB": null,
+  "inset": {
+    "left": 0,
+    "right": 0,
+    "top": 0,
+    "bottom": 0
+  }
+}

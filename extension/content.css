@@ -1,0 +1,32 @@
+@font-face {
+  font-family: "Fira Code CS2 Viewer";
+  src: url("chrome-extension://__MSG_@@extension_id__/fonts/fira_code_bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+.cs2viewer_launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin: 8px;
+  font: 700 13px "Fira Code CS2 Viewer", monospace;
+  color: #f6f1e7;
+}
+
+.cs2viewer_launcher button {
+  background: #f3af53;
+  border: 1px solid #f3af53;
+  border-radius: 5px;
+  color: #141419;
+  font: inherit;
+  padding: 9px 13px;
+  cursor: pointer;
+}
+
+.cs2viewer_launcher button:disabled { cursor: wait; opacity: .72; }
+.cs2viewer_launcher a { text-decoration: underline; color: #f3af53; }
+.cs2viewer_launcher span:not(:empty) { background: #22232a; padding: 6px 8px; border-radius: 4px; }
+.cs2viewer_fixed { position: fixed; right: 18px; top: 100px; z-index: 2147483646; }

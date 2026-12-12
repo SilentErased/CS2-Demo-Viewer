@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="/cs2-logo.svg" />
+    <title>Set up 3D assets | CS2 Tactical Viewer</title>
+  <style>
+    @font-face { font-family:Roboto; src:url("/fonts/roboto-latin-400-normal.woff2"); font-weight:400; font-display:swap }
+    :root { color-scheme:dark; font:400 14px/1.65 Roboto,Arial,sans-serif; background:#000; color:#e7edf4 }
+    main { max-width:790px; margin:48px auto; padding:0 20px }
+    h1 { font-size:clamp(26px,4.8vw,42px); line-height:1.2; letter-spacing:-.07em }
+    a { color:#ffd08a }
+    p, li { color:#b8c8d6 }
+    li { margin:10px 0 }
+    pre { padding:14px; overflow:auto; background:#18232f; border:1px solid #394a60; border-radius:6px }
+    code { font-family:inherit; color:#ffd08a }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="/">CS2 Tactical Viewer</a>
+    <h1>Set up 3D assets</h1>
+    <p>Export the map, CT and T player models, weapons, first-person arms, effects and sound from your Steam installation of Counter-Strike 2.</p>
+    <h2>Windows</h2>
+    <ol>
+      <li>Extract the full Windows package, then start the companion from the extracted project folder.</li>
+      <li>If Ubuntu is missing, install it once with <code>wsl --install -d Ubuntu</code>, then open Ubuntu and finish its first-run setup. <a href="https://learn.microsoft.com/windows/wsl/install">WSL installation help</a></li>
+      <li>If the export reports missing tools, open Ubuntu and run <code>sudo apt install curl unzip util-linux</code>.</li>
+      <li>Open a replay. The companion finds Steam, prepares missing tools, exports its map and shared assets, and switches to 3D when ready. Use <strong>Retry export</strong> if a prerequisite changed.</li>
+    </ol>
+    <p>Set the <code>CS2_DIR</code> environment variable before launching the companion if it cannot find your Steam game folder. Set <code>CS2VIEWER_WSL_DISTRO</code> if your default WSL distribution is different from the one you use for the export.</p>
+  </main>
+</body>
+</html>

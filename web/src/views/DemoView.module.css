@@ -1,0 +1,387 @@
+.view {
+  /* The playback HUD's base size, in step with the viewport width (components/hud), never under
+     the site's smallest type step. */
+  --hud-size: max(
+    var(--fs-micro),
+    calc(clamp(12px, 0.9vw, 20px) * var(--hud-scale, 1))
+  );
+  /* The height of the camera bar, the gear, play and the transport's selects: the system's row,
+     growing with the HUD on a big screen; a finger's 44 px on a touch screen. */
+  --cam-h: max(var(--ctl-h), calc(var(--hud-size) * 2.3));
+  /* The transport's height, in step with its controls (narrow, it is measured: DemoView). */
+  --transport-height: max(52px, calc(var(--cam-h) + 2 * var(--space-2)));
+  --strip-height: calc(var(--hud-size) * 1.6);
+  /* The left column's width: the minimap, the match line and the player list line up on it. */
+  --left-col: calc(var(--hud-size) * 13.5);
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+}
+
+@media (pointer: coarse) {
+  .view {
+    --cam-h: max(44px, calc(var(--hud-size) * 2.3));
+  }
+}
+
+/* The site's bar over the viewer (site/SiteBar: 52 px cells and a hairline under them, 40 px on
+   a short screen); the viewer fills the screen below it. */
+.siteBar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10;
+}
+
+.view.underBar {
+  --bar-h: 53px;
+  top: var(--bar-h);
+}
+
+@media (max-height: 500px) {
+  .view.underBar {
+    --bar-h: 41px;
+  }
+}
+
+.left {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-3));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: 0;
+  pointer-events: none;
+}
+
+/* The player list (last, after the minimap and the brand) is the one block that gives way
+   when the column runs out of height: it scrolls. */
+.left > :last-child {
+  min-height: 0;
+}
+
+/* The fading chat lines (components/hud/ChatLines). Wide, at the column's foot, out of its
+   flow: beside the player list, over the view's bottom left, just above the round strip, so a
+   line coming or going moves nothing and the list keeps its height. Empty (no line on screen,
+   or the setting off) the slot draws nothing. */
+.chat {
+  position: absolute;
+  left: calc(100% + var(--space-3));
+  bottom: 0;
+  width: min(calc(var(--hud-size) * 27), 30vw);
+  pointer-events: none;
+}
+
+.chat:empty {
+  display: none;
+}
+
+/* The chat drawer (components/hud/ChatDrawer): down the right of the view, under the camera
+   row and above the round strip and the transport, which stay usable. Over the killfeed, the
+   round feed and the card while open; under the scoreboard and the highlights panel. Closed,
+   the slot draws nothing. */
+.chatDrawer {
+  position: absolute;
+  top: calc(2 * var(--space-3) + var(--cam-h));
+  right: var(--space-3);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-3));
+  z-index: 4;
+  width: min(calc(var(--hud-size) * 24), calc(100% - 2 * var(--space-3)));
+  pointer-events: none;
+}
+
+.chatDrawer:empty {
+  display: none;
+}
+
+.pov {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Top centre: the round bar, and under it the banner while a reel plays, or the round's
+   summary at its end (never both: the summary hides during a reel). Where the round bar would
+   run into the camera row (a tablet, a big HUD: DemoView measures, `data-stack`), it goes under
+   the row, and the killfeed under it. */
+.top {
+  position: absolute;
+  top: var(--space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+.view[data-stack='true'] .top {
+  top: calc(2 * var(--space-3) + var(--cam-h));
+}
+
+.view[data-stack='true'] .camera > :not(.cameraRow) {
+  margin-top: calc(var(--hud-size) * 3.6);
+}
+
+/* Bottom right: the round feed, and under it the followed player's card. */
+.feed {
+  position: absolute;
+  right: var(--space-3);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-3));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.strip {
+  display: flex;
+  justify-content: center;
+  height: var(--strip-height);
+  align-items: flex-end;
+  padding-bottom: 4px;
+  pointer-events: none;
+}
+
+.strip > * {
+  pointer-events: auto;
+}
+
+/* The scoreboard, centred in the room between the top HUD and the transport: it scrolls rather
+   than run under either. */
+.scoreboard {
+  position: absolute;
+  inset: var(--space-3) var(--space-3)
+    calc(var(--transport-height) + var(--strip-height) + var(--space-3));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.scoreboard > * {
+  max-height: 100%;
+  pointer-events: auto;
+}
+
+.camera {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+
+.camera > * {
+  pointer-events: auto;
+}
+
+/* Positioned: the settings, highlights and share panels hang under it. The gear is its first
+   cell, on the camera bar's panel, its hairline shared. */
+.cameraRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.transport {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+/* The note a failed 3D view, full radar or first-person overlay leaves (ErrorBoundary), in the
+   middle of where it was. */
+.viewNote {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0 0 var(--transport-height) 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 280px;
+  max-width: min(520px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--pad-4);
+  border-radius: var(--r);
+  background: var(--panel-strong);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-overlay);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.panelTitle {
+  color: var(--text);
+  font-size: var(--fs-section);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.panelText {
+  color: var(--text-dim);
+  font-size: var(--fs-dense);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  margin-top: var(--space-2);
+  font-size: var(--fs-dense);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.actions .link {
+  margin-top: 0;
+}
+
+/* The panel's primary action, a button or a link: crimson, as the site's. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ctl-h);
+  padding: 0 var(--space-3);
+  border: none;
+  text-decoration: none;
+  border-radius: var(--r);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .button:hover {
+    background: var(--brand-hover);
+    color: var(--on-brand);
+  }
+}
+
+.progress {
+  width: 100%;
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transition: width var(--ease);
+}
+
+/* ------------------------------------------------------------ narrow (state/device) */
+
+/* The camera row has the top right to itself, within the screen. */
+.view[data-narrow='true'] .camera {
+  top: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+}
+
+/* Held upright, the round bar, a reel's banner and the summary go under the camera row,
+   across the screen and down to the bottom HUD: the summary gives way and scrolls. */
+.view[data-narrow='true'] .top {
+  top: calc(2 * var(--space-2) + var(--cam-h));
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-2));
+  transform: none;
+}
+
+.view[data-narrow='true'] .top > * {
+  min-height: 0;
+  max-width: 100%;
+}
+
+/* On its side, they go to the top left, clear of the killfeed on the right and of the
+   "Players" button under them. */
+@media (orientation: landscape) {
+  .view[data-narrow='true'] .top {
+    top: var(--space-2);
+    right: 45%;
+    bottom: calc(
+      var(--transport-height) + var(--strip-height) + var(--cam-h) + 2 *
+        var(--space-2)
+    );
+    align-items: flex-start;
+  }
+}
+
+/* The scoreboard between the camera row and the transport; the card under it gives way. */
+.view[data-narrow='true'] .scoreboard {
+  inset: calc(2 * var(--space-2) + var(--cam-h)) var(--space-2)
+    calc(var(--transport-height) + var(--strip-height) + var(--space-2));
+  align-items: flex-start;
+}
+
+.view[data-narrow='true'][data-scoreboard='true'] .feed {
+  visibility: hidden;
+}
+
+/* The brand and the "Players" button at the bottom left, the chat's lines over them. */
+.view[data-narrow='true'] .left {
+  top: auto;
+  left: var(--space-2);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-2));
+  max-width: calc(50% - var(--space-2));
+}
+
+/* Narrow, the chat's lines are in the column, over the match line, within its half of the
+   screen and clear of the killfeed. */
+.view[data-narrow='true'] .chat {
+  position: static;
+  width: auto;
+  max-width: 100%;
+}
+
+/* The chat drawer across the screen, under the camera row, down to the round strip: the
+   transport under it stays usable. */
+.view[data-narrow='true'] .chatDrawer {
+  top: calc(2 * var(--space-2) + var(--cam-h));
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-2));
+  width: auto;
+}
+
+/* The killfeed over the compact card at the bottom right. */
+.view[data-narrow='true'] .feed {
+  right: var(--space-2);
+  bottom: calc(var(--transport-height) + var(--strip-height) + var(--space-2));
+  max-width: calc(100% - 2 * var(--space-2));
+}

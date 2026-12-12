@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CS2 demo snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tick", "players"],
+  "properties": {
+    "tick": { "type": "integer" },
+    "players": { "type": "array", "items": { "$ref": "#/$defs/player" } },
+    "smokes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "position"],
+        "properties": {
+          "id": { "type": "integer" },
+          "position": { "$ref": "#/$defs/vec" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" }
+      }
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "team", "alive", "position", "velocity", "pitch", "yaw", "eye_height", "weapon", "health", "armor", "flash_remaining", "in_smoke", "money", "spent", "equipment_value", "utility", "scoped", "reloading"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^([0-9]{17}|bot_-?[0-9]+)$" },
+        "callout": { "type": "string" },
+        "team": { "enum": [2, 3] },
+        "color": { "enum": ["yellow", "purple", "green", "blue", "orange"] },
+        "alive": { "type": "boolean" },
+        "position": { "$ref": "#/$defs/vec" },
+        "velocity": { "$ref": "#/$defs/vec" },
+        "pitch": { "type": "number" },
+        "yaw": { "type": "number" },
+        "eye_height": { "type": "number" },
+        "weapon": { "type": "string" },
+        "health": { "type": "integer" },
+        "armor": { "type": "integer" },
+        "flash_remaining": { "type": "number" },
+        "in_smoke": { "type": "boolean" },
+        "money": { "type": "integer" },
+        "spent": { "type": "integer" },
+        "equipment_value": { "type": "integer" },
+        "utility": { "type": "integer", "minimum": 0 },
+        "scoped": { "type": "boolean" },
+        "reloading": { "type": "boolean" },
+        "airborne": { "type": "boolean" },
+        "walking": { "type": "boolean" },
+        "defusing": { "type": "boolean" },
+        "helmet": { "type": "boolean" },
+        "kit": { "type": "boolean" },
+        "zoom": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "ammo": { "type": "integer", "minimum": 0, "maximum": 254 },
+        "inventory": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

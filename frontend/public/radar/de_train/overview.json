@@ -1,0 +1,31 @@
+{
+  "map": "de_train",
+  "posX": -2308.0,
+  "posY": 2078.0,
+  "scale": 4.082077,
+  "size": 1024,
+  "sections": [
+    {
+      "name": "default",
+      "image": "radar.png",
+      "altitudeMin": 0.0,
+      "altitudeMax": 20000
+    },
+    {
+      "name": "lower",
+      "image": "radar_lower.png",
+      "altitudeMin": -10000,
+      "altitudeMax": 0.0
+    }
+  ],
+  "ctSpawn": null,
+  "tSpawn": null,
+  "bombA": null,
+  "bombB": null,
+  "inset": {
+    "left": 0,
+    "right": 0,
+    "top": 0,
+    "bottom": 0
+  }
+}
