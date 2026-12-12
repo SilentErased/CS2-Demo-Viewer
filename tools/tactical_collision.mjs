@@ -27,11 +27,17 @@ export function encode_collision(doc) {
   const output = Buffer.allocUnsafe(8 + vertices * 12)
   output.write('TC01', 0)
   output.writeUInt32LE(vertices / 3, 4)
-  const vertex = [0, 0, 0]
   let offset = 8
   for (const { matrix: m, positions, indices, count } of parts) {
+    const index_array = indices?.getArray()
+    const position_array = positions.getArray()
+    const vertex = [0, 0, 0]
+    const normalized = positions.getNormalized()
     for (let i = 0; i < count; i++) {
-      const [x, y, z] = positions.getElement(indices ? indices.getScalar(i) : i, vertex)
+      const index = index_array ? index_array[i] : i
+      const coord = normalized ? positions.getElement(index, vertex) : position_array
+      const base = normalized ? 0 : index * 3
+      const x = coord[base], y = coord[base + 1], z = coord[base + 2]
       const scene_x = m[0] * x + m[4] * y + m[8] * z + m[12]
       const scene_y = m[1] * x + m[5] * y + m[9] * z + m[13]
       const scene_z = m[2] * x + m[6] * y + m[10] * z + m[14]

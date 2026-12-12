@@ -40,6 +40,7 @@ type State struct {
 type Setup struct {
 	groups  Progress
 	items   Progress
+	timings []stage_timing
 	mu      sync.Mutex
 	states  map[string]State
 	busy    string
@@ -135,9 +136,7 @@ func (s *Setup) availability(level string) State {
 	if !players {
 		state.Missing = append(state.Missing, "players")
 	}
-	collision_file := filepath.Join(s.assets, "maps", level, "tactical_collision.bin")
-	collision_info, err := os.Stat(collision_file)
-	if err != nil || !collision_info.Mode().IsRegular() || collision_info.Size() <= 8 {
+	if collision_size(filepath.Join(s.assets, "maps", level, "tactical_collision.bin")) == 0 {
 		state.Missing = append(state.Missing, "analysis collision")
 	}
 	var weapon_manifest struct{ Missing []string }
@@ -207,9 +206,11 @@ func (s *Setup) Start(ctx context.Context, level string, retry bool) State {
 	s.busy = level
 	s.stage = "Finding Steam and checking export tools"
 	s.groups, s.items = Progress{}, Progress{}
+	s.timings = nil
 	s.started = time.Now()
 	go func() {
 		state := s.export(ctx, level, retry)
+		s.save_timing(level, state.Status)
 		s.mu.Lock()
 		s.states[level] = state
 		s.busy = ""
@@ -288,6 +289,10 @@ func (s *Setup) export(parent context.Context, level string, retry bool) State {
 			s.items = value
 		}
 		s.mu.Unlock()
+	}, on_timing: func(value stage_timing) {
+		s.mu.Lock()
+		s.timings = append(s.timings, value)
+		s.mu.Unlock()
 	}}
 	output := io.MultiWriter(file, &tail)
 	command.Stdout, command.Stderr = output, output
@@ -310,6 +315,7 @@ type log_tail struct {
 	remaining   []byte
 	on_stage    func(string)
 	on_progress func(string, Progress)
+	on_timing   func(stage_timing)
 }
 
 func (t *log_tail) Write(p []byte) (int, error) {
@@ -327,6 +333,15 @@ func (t *log_tail) Write(p []byte) (int, error) {
 		line = strings.TrimSpace(line)
 		if stage, ok := strings.CutPrefix(line, "[asset-stage] "); ok && t.on_stage != nil {
 			t.on_stage(stage)
+		}
+		if timing, ok := strings.CutPrefix(line, "[asset-timing] "); ok && t.on_timing != nil {
+			parts := strings.SplitN(timing, " ", 3)
+			if len(parts) == 3 {
+				seconds, err := strconv.Atoi(parts[0])
+				if err == nil && seconds >= 0 {
+					t.on_timing(stage_timing{Label: parts[2], Seconds: seconds, Failed: parts[1] != "0"})
+				}
+			}
 		}
 		if t.on_progress != nil {
 			fields := strings.Fields(line)

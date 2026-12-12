@@ -52,7 +52,7 @@ export function AssetSetup({ id, on_settled }: { id: string; on_settled: (state:
     </button>
     {state.status === 'building' && <span className="local_top_progress" title={state.stage}>
       <progress aria-label="3D export progress" max={count?.total || 1} value={count?.total ? count.done : undefined} />
-      <small>{count?.total ? `${count.done}/${count.total} ${count.label ?? 'groups'}` : '3D export'}</small>
+      <small>{count?.total ? `${count.done}/${count.total} ${state.items?.total ? 'steps' : 'groups'}` : '3D export'}</small>
     </span>}
     {details && <section className="local_inspector" aria-label="3D asset setup">
       <div className="local_inspector_header"><strong>3D asset setup</strong><button type="button" aria-label="Close setup details" onClick={() => set_details(false)}>×</button></div>

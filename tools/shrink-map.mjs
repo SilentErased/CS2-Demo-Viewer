@@ -80,7 +80,8 @@ import { shouldDrop, vmatOf, perMapParams, DROP_NODE, DROP_VMAT_PREFIXES, DROP_S
 import { bakeAo, AO_DEFAULTS } from './lib/ao.mjs';
 import { MOVABLE_CLASSES, hiddenAtStart, hiddenNodes, movableEntities, parseEntities, splitMovables, sunOf } from './lib/entities.mjs';
 import { bakeTint, hasMask, tintMaskPng } from './lib/tint.mjs';
-import { fitTextures } from './lib/alpha.mjs';
+import { fitTextures, fit_local_textures } from './lib/alpha.mjs';
+import { local_map_source } from './lib/local_map.mjs';
 import { isMain } from './lib/cli.mjs';
 import { LIGHTMAP_MAPS, MAP_BAKE_FILES, MAP_FIRST_LOAD, MAP_GLBS as GLBS, MAP_OPTIONAL_GLBS, firstLoadBytes } from './lib/maps.mjs';
 import { MapBuild } from './lib/map-build.mjs';
@@ -261,13 +262,19 @@ async function main() {
 
   // The clock, the stage log and everything written go through `build` (lib/map-build.mjs).
   const build = new MapBuild(map, P);
+  const progress = (done, label) => {
+    if (local && process.env.CS2VIEWER_PROGRESS_STREAM === '1') fs.writeSync(8, `[asset-items] ${done} 6 ${label}\n`);
+  };
 
   try {
+    const local_source = local ? local_map_source(P.raw) : undefined;
+    progress(0, 'reading map');
     const io = await createIO();
 
     const doc = await io.read(rawWorld);
     const trisIn = countTris(doc);
     build.stage('read', `${path.relative(process.cwd(), rawWorld)} ${mb(fs.statSync(rawWorld).size)}, ${doc.getRoot().listNodes().length} nodes, ${trisIn} tris`);
+    progress(1, 'preparing map materials and props');
 
     let hiddenDropped = 0;
     if (entities) {
@@ -284,6 +291,12 @@ async function main() {
     // breakables that leave it below.
     let trisKept = countTris(doc);
     build.stage('drop', `dropped ${drop.droppedNodes} nodes (+${drop.droppedPrimitives} primitives), kept ${drop.keptNodes}, ${trisKept} tris left`);
+    if (local) {
+      for (const material of doc.getRoot().listMaterials()) {
+        material.setNormalTexture(null).setOcclusionTexture(null).setEmissiveTexture(null).setMetallicRoughnessTexture(null);
+      }
+      await doc.transform(prune({ keepLeaves: true, keepAttributes: true }));
+    }
 
     // Skinned props into the pose the game draws them in (lib/poses.mjs): VRF exports them in
     // their bind pose, which lays Overpass's door flat and turns Nuke's out of their doorways.
@@ -326,7 +339,7 @@ async function main() {
     // A bake needs every attribute (lightmap UVs, normals) until its own strip; without one the
     // world is stripped now, as before M2a.
     if (plan.skipped) {
-      console.log(`           no bake: ${plan.skipped}; AO in COLOR_0 as before`);
+      console.log(`           no bake: ${plan.skipped}${local ? '' : '; AO in COLOR_0 as before'}`);
       const stripped = stripAttributes(doc, PARAMS.strip);
       build.stage('strip', `removed ${stripped} vertex attributes (${PARAMS.strip.join(', ')})`);
     }
@@ -344,6 +357,7 @@ async function main() {
     }
 
     // The hull first: its walkable floors and its bounds place the light grid.
+    progress(2, 'preparing collision');
     const phys = await io.read(rawCollision);
     const hullTrisIn = countTris(phys);
     const hullDrop = dropEditorMeshes(phys, map);
@@ -362,11 +376,18 @@ async function main() {
     // Textures are fitted first, colour and alpha apart (lib/alpha.mjs), so textureCompress
     // only encodes: its resize premultiplies and turned colour under zero alpha to noise.
     const fit = async (d, t) => fitTextures(d, [t.size, t.size]);
+    const compress = async (d, t) => {
+      if (local) return fit_local_textures(d, [t.size, t.size], t.quality);
+      const fitted = await fit(d, t);
+      await d.transform(tex(t));
+      return fitted;
+    };
     /** world.glb with `size` px textures from the lit document `d`, staged. */
     const shipTextures = async (d, finish, suffix = '', size = PARAMS.world.size) => {
       const world = { ...PARAMS.world, size };
-      const worldFit = await fit(d, world);
-      await d.transform(tex(world), ...finish());
+      const worldFit = await compress(d, world);
+      if (local) build.stage('textures', `${d.getRoot().listTextures().length} WebP textures`);
+      await d.transform(...finish());
       const worldBytes = await io.writeBinary(d);
       build.write('world.glb', worldBytes);
       build.stage(`world${suffix}`, `${size} px q${world.quality}: ${mb(worldBytes.byteLength)}, ${d.getRoot().listTextures().length} textures (${worldFit.alphaDropped} unused alpha channels dropped)`);
@@ -375,17 +396,18 @@ async function main() {
     /** entities.glb from the lit `ents.doc` (the world's 256 px textures), staged with its .gz. */
     const shipEntities = async () => {
       // keepLeaves: an entity whose nodes the drop removed keeps its (empty) root.
-      const entFit = await fit(ents.doc, PARAMS.world);
-      await ents.doc.transform(tex(PARAMS.world), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }));
+      const entFit = await compress(ents.doc, PARAMS.world);
+      await ents.doc.transform(prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }));
       const entBytes = await io.writeBinary(ents.doc);
       build.write('entities.glb', entBytes);
-      build.gzip(['entities.glb']);
+      if (!local) build.gzip(['entities.glb']);
       ents.bytes = entBytes.byteLength;
       build.stage('entities', `${ents.count} root(s), ${PARAMS.world.size} px q${PARAMS.world.quality}: ${kb(ents.bytes)}, ${ents.doc.getRoot().listTextures().length} textures (${entFit.alphaDropped} unused alpha channels dropped)`);
     };
 
     let world, trisOut, ao = { vertices: 0, seconds: 0 }, bakeReport = null;
     if (plan.skipped) {
+      progress(3, 'simplifying map geometry');
       await doc.transform(
         dedup(), prune(), flatten(), join(), weld(),
         simplify({ simplifier: MeshoptSimplifier, ...PARAMS.simplify }),
@@ -403,7 +425,9 @@ async function main() {
           build.stage('ents-ao', `dedup → prune → weld: ${ents.tris} tris; AO ${entAo.vertices} vertices with ${entAo.occluderTris} world tris in reach occluding, in ${entAo.seconds.toFixed(1)}s`);
         }
       }
+      progress(4, 'encoding textures and map');
       world = await shipTextures(doc, () => [prune(), meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt })]);
+      progress(5, 'writing props and map files');
       if (ents) await shipEntities();
     } else {
       ({ world, trisOut, report: bakeReport } = await bakeWorld(build, {
@@ -412,12 +436,14 @@ async function main() {
     }
 
     const served = [...GLBS, ...MAP_OPTIONAL_GLBS, 'light.json', 'probes.bin'];
-    build.gzip(served.filter((f) => build.has(f) && !build.has(`${f}.gz`)));
-    build.stage('gzip', [...GLBS, ...(ents ? ['entities.glb'] : [])].map((f) => `${f} ${(f === 'entities.glb' ? kb : mb)(build.gzBytes[f])}`).join(', '));
+    if (!local) {
+      build.gzip(served.filter((f) => build.has(f) && !build.has(`${f}.gz`)));
+      build.stage('gzip', [...GLBS, ...(ents ? ['entities.glb'] : [])].map((f) => `${f} ${(f === 'entities.glb' ? kb : mb)(build.gzBytes[f])}`).join(', '));
+    }
 
     const seconds = build.seconds();
     const report = {
-      ...(local ? { local_renderer: true } : {}),
+      ...(local ? { local_renderer: true, local_source } : {}),
       map, trisIn, trisKept, trisOut, hiddenDropped, tinted, posed: poses.posed,
       entities: ents && { count: ents.count, nodes: ents.nodes, trisIn: ents.trisIn, tris: ents.tris, light: ents.light, bytes: ents.bytes, gzBytes: build.gzBytes['entities.glb'] },
       droppedNodes: drop.droppedNodes, keptNodes: drop.keptNodes, droppedPrimitives: drop.droppedPrimitives,
@@ -436,6 +462,10 @@ async function main() {
     // bake now or tier V's lightmap) and retired ones (world_hd.glb) must not be served beside
     // it: installMapOutputs removes them.
     build.install();
+    if (local) {
+      for (const name of GLBS) fs.rmSync(path.join(P.out, name + '.gz'), { force: true });
+    }
+    progress(6, 'map optimization complete');
     build.stage('done', `${path.relative(process.cwd(), P.out)}: world ${mb(world.worldBytes.byteLength)}, hull ${mb(hullBytes.byteLength)}${ents ? `, entities ${kb(ents.bytes)}` : ''}${bakeReport ? `, tier ${bakeReport.tier}, first load ${mb(bakeReport.firstLoadBytes)} of ${mb(bakeReport.firstLoadCap)}` : ''} in ${seconds}s`);
   } catch (e) {
     build.abort();

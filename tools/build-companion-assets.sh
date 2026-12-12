@@ -105,7 +105,7 @@ dependency_key="$(sha256sum "$tools/package-lock.json" | cut -d ' ' -f 1)-$(node
      [[ "$(cat "$tools/node_modules/.companion-install")" != "$dependency_key" ]] ||
      ! node -e 'require("./tools/node_modules/sharp")' >/dev/null 2>&1; then
     printf '[asset-stage] Installing export dependencies\n'
-    npm --prefix "$tools" ci --no-audit --no-fund
+    npm --prefix "$tools" ci --omit=dev --no-audit --no-fund
     printf '%s\n' "$dependency_key" > "$tools/node_modules/.companion-install"
   fi
 ) 7>"$tools/.companion-install.lock"

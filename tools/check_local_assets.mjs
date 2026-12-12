@@ -2,8 +2,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { paths, assetsDir } from './lib/paths.mjs'
 import { kindOf } from './lib/kinds.mjs'
+import { collision_ready, local_geometry_ready } from './lib/local_map.mjs'
 
-const [name, build, option] = process.argv.slice(2)
+const [name, , option] = process.argv.slice(2)
 const kind = kindOf(name)
 const dir = kind ? path.join(assetsDir(), name) : paths(name).out
 const entry = (data, file) => {
@@ -17,8 +18,9 @@ const table = (record, extension) => !!record && Object.keys(record).length > 0 
   Object.entries(record).every(([key, value]) => entry(value, key + extension))
 let ready = false
 try {
+  if (!kind && option === '--geometry') process.exit(local_geometry_ready(paths(name)) ? 0 : 1)
   const data = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'))
-  if (data.schema !== 1 || data.cs2Build !== build) process.exit(1)
+  if (data.schema !== 1 || typeof data.cs2Build !== 'string' || !data.cs2Build) process.exit(1)
   switch (name) {
     case 'players':
       ready = ['ct', 't'].every((side) => entry(data[side], side + '.glb') &&
@@ -41,7 +43,7 @@ try {
       ready = data.map === name && ['world.glb', 'hull.glb', 'radar.png', 'overview.json']
         .every((file) => entry(data.files?.[file], file)) &&
         Object.entries(data.files ?? {}).every(([file, item]) => entry(item, file))
-      if (ready && option !== '--without-collision') ready = fs.statSync(path.join(dir, 'tactical_collision.bin')).size > 8
+      if (ready && option !== '--without-collision') ready = collision_ready(dir)
   }
 } catch {}
 process.exit(ready ? 0 : 1)

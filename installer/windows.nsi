@@ -17,10 +17,10 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails show
 
-VIProductVersion "1.0.1.0"
+VIProductVersion "1.0.2.0"
 VIAddVersionKey "ProductName" "CS2 Tactical"
 VIAddVersionKey "FileDescription" "CS2 Tactical Installer"
-VIAddVersionKey "FileVersion" "1.0.1"
+VIAddVersionKey "FileVersion" "1.0.2"
 VIAddVersionKey "LegalCopyright" "CS2 Tactical contributors"
 
 !define MUI_ABORTWARNING
@@ -51,7 +51,7 @@ Section "CS2 Tactical"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\CS2 Tactical" "InstallDir" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "DisplayName" "CS2 Tactical"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "DisplayVersion" "1.0.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "DisplayVersion" "1.0.2"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "DisplayIcon" "$INSTDIR\cs2viewer.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CS2 Tactical" "UninstallString" '"$INSTDIR\uninstall.exe"'

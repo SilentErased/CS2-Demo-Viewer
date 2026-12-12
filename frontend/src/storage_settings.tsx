@@ -13,8 +13,46 @@ const sections = [
 ] as const
 
 type section = typeof sections[number]
-type storage_paths = { assets: string; matches: string }
+type export_timing = {
+  map: string
+  status: string
+  stage?: string
+  seconds: number
+  at: string
+  stages?: { label: string; seconds: number; failed?: boolean }[]
+}
+type asset_usage = {
+  active?: export_timing
+  recent: export_timing[]
+  maps: { map: string; bytes: number; optimization_seconds?: number }[]
+}
+type storage_paths = { assets: string; matches: string; asset_usage: asset_usage }
 type clear_result = { removed: number; ids?: string[]; warning?: string }
+
+function duration(seconds: number) {
+  const minutes = Math.floor(seconds / 60)
+  const remainder = Math.round((seconds - minutes * 60) * 10) / 10
+  if (remainder >= 60) return `${minutes + 1}m 0s`
+  return minutes ? `${minutes}m ${remainder}s` : `${remainder}s`
+}
+
+function ExportUsage({ usage }: { usage: asset_usage }) {
+  return <section className="storage_usage" aria-label="3D export time">
+    <h2>3D export time</h2>
+    {usage.active && <p role="status">{usage.active.map} · {usage.active.stage} · {duration(usage.active.seconds)} elapsed</p>}
+    {!usage.maps.length && !usage.recent.length && !usage.active && <p>Open a demo to prepare its 3D map.</p>}
+    {usage.maps.map((map) => <div className="storage_usage_line" key={map.map}>
+      <strong>{map.map}</strong><span>{(map.bytes / 1048576).toFixed(1)} MiB
+        {map.optimization_seconds != null && ` · Optimized in ${duration(map.optimization_seconds)}`}</span>
+    </div>)}
+    {usage.recent.map((run) => <details key={run.map}>
+      <summary>{run.map} · Last setup {duration(run.seconds)}{run.status === 'error' && ' · Incomplete'} · {new Date(run.at).toLocaleString()}</summary>
+      {run.stages?.map((stage, index) => <div className="storage_usage_line" key={index}>
+        <span>{stage.label}</span><span>{duration(stage.seconds)}{stage.failed && ' · Failed'}</span>
+      </div>)}
+    </details>)}
+  </section>
+}
 
 export function StorageSettings({ on_demos_removed }: { on_demos_removed: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -23,7 +61,16 @@ export function StorageSettings({ on_demos_removed }: { on_demos_removed: () => 
   const [running, set_running] = useState(false)
   const [status, set_status] = useState('')
   const [error, set_error] = useState('')
-  useEffect(() => { request<storage_paths>('/api/storage').then(set_paths).catch(() => {}) }, [])
+  useEffect(() => {
+    const controller = new AbortController()
+    let timer = 0
+    async function refresh() {
+      try { set_paths(await request<storage_paths>('/api/storage', { signal: controller.signal })) } catch {}
+      if (!controller.signal.aborted) timer = window.setTimeout(refresh, 3000)
+    }
+    void refresh()
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [])
 
   async function clear() {
     if (!pending || running) return
@@ -58,6 +105,7 @@ export function StorageSettings({ on_demos_removed }: { on_demos_removed: () => 
       <div><dt>Saved demos</dt><dd>{paths.matches}</dd></div>
       <div><dt>3D assets</dt><dd>{paths.assets}</dd></div>
     </dl>}
+    {paths?.asset_usage && <ExportUsage usage={paths.asset_usage} />}
     {status && <p className="import_notice" role="status">{status}</p>}
     <div className="storage_groups">
       {sections.map((item) => <div className="storage_row" key={item.group}>

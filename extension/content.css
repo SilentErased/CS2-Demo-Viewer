@@ -30,3 +30,5 @@
 .cs2viewer_launcher a { text-decoration: underline; color: #f3af53; }
 .cs2viewer_launcher span:not(:empty) { background: #22232a; padding: 6px 8px; border-radius: 4px; }
 .cs2viewer_fixed { position: fixed; right: 18px; top: 100px; z-index: 2147483646; }
+.cs2viewer_below_demo { display: flex; flex-direction: column; align-items: stretch; width: 100%; margin: 0; }
+.cs2viewer_below_demo button { text-align: center; }

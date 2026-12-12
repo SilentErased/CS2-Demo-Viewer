@@ -128,7 +128,7 @@ async function main() {
     // after. prune drops the accessors resample replaced (they would be written otherwise).
     await out.transform(resample(PARAMS.resample), dedup({ propertyTypes: ['Accessor'] }), prune(), meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }));
     const bytes = await io.writeBinary(out);
-    const gz = zlib.gzipSync(bytes, PARAMS.gzip);
+    const gz = zlib.gzipSync(bytes, process.env.CS2VIEWER_LOCAL_EXPORT === '1' ? { level: 1 } : PARAMS.gzip);
 
     // What the web app will load: read the bytes back and check them against the
     // pre-simplify document (which has the raw body skin's joint count).

@@ -30,6 +30,18 @@ func CopyLimited(dst io.Writer, src io.Reader, limit int64) error {
 	return nil
 }
 
+func DemoSignature(magic []byte) bool {
+	if len(magic) < 8 {
+		return false
+	}
+	switch string(magic[:7]) {
+	case "PBDEMS2", "HL2DEMO":
+		return true
+	}
+	return string(magic[:2]) == "\x1f\x8b" || string(magic[:3]) == "BZh" ||
+		string(magic[:4]) == "\x28\xb5\x2f\xfd" || (magic[0]&0xf0 == 0x50 && string(magic[1:4]) == "\x2a\x4d\x18")
+}
+
 func unpack(input io.Reader, output io.Writer) error {
 	source := bufio.NewReader(input)
 	magic, err := source.Peek(4)

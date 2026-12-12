@@ -67,7 +67,7 @@ export async function shrinkViewmodelClips(name, io, rip, log = () => {}) {
   await doc.transform(dedup(), prune({ keepLeaves: true }), resample(PARAMS.resample), dedup(), prune({ keepLeaves: true }), meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }));
 
   const bytes = await io.writeBinary(doc);
-  const gz = zlib.gzipSync(bytes, PARAMS.gzip);
+  const gz = zlib.gzipSync(bytes, process.env.CS2VIEWER_LOCAL_EXPORT === '1' ? { level: 1 } : PARAMS.gzip);
   const back = await io.readBinary(bytes);
   const got = back.getRoot().listAnimations().map((a) => a.getName()).sort();
   const want = Object.keys(picks).sort();

@@ -200,7 +200,7 @@ export async function shrinkArms(side, io, log = () => {}) {
     meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }),
   );
   const bytes = await io.writeBinary(out);
-  const gz = zlib.gzipSync(bytes, PARAMS.gzip);
+  const gz = zlib.gzipSync(bytes, process.env.CS2VIEWER_LOCAL_EXPORT === '1' ? { level: 1 } : PARAMS.gzip);
   const back = await io.readBinary(bytes);
   if (!skinSurvives(doc, back)) throw new Error('the written GLB fails skinSurvives against the re-skinned model');
   const backNames = new Set(back.getRoot().listNodes().map((n) => n.getName()));

@@ -143,6 +143,7 @@ step() {
   printf -- '--- %s %s: %s\n' "$(date -u +%FT%TZ)" "$label" "$*" >> "$log"
   CS2VIEWER_PROGRESS_STREAM="$local_export" "$@" 8>&1 >> "$log" 2>&1 || rc=$?
   local secs=$((SECONDS - t0))
+  if ((local_export)); then printf '[asset-timing] %s %s %s\n' "$secs" "$rc" "$label"; fi
   if ((rc == 0)); then
     say "  $label: ok (${secs}s)"
   else
@@ -187,12 +188,24 @@ build_map() {
 
 build_local_map() {
   local map="$1"
+  if ((${#force[@]} == 0)) && node "$tools/check_local_assets.mjs" "$map" "$CS2_BUILD" --geometry; then
+    say "  $map: reusing optimized geometry and collision"
+    if [[ ! -f "$ASSETS_DIR/maps/$map/manifest.json" ]] &&
+      step "Restoring map manifest for $map" node "$tools/manifest.mjs" "$map"; then
+      return
+    fi
+    step "Preparing radar for $map" node "$tools/radar.mjs" "$map" &&
+      step "Publishing map manifest for $map" node "$tools/manifest.mjs" "$map"
+    return
+  fi
   if ! step "Exporting map geometry and collision for $map" bash "$tools/rip-map.sh" "$map" "${force[@]}"; then return 1; fi
   if ! step "Preparing map prop poses for $map" bash "$tools/model-poses.sh" "$map"; then return 1; fi
   if ! step "Preparing radar for $map" node "$tools/radar.mjs" "$map"; then return 1; fi
   step "Exporting sky for $map" bash "$tools/rip-lighting.sh" "$map" --sky-only "${force[@]}" &&
     step "Preparing sky texture for $map" node "$tools/sky.mjs" "$map" || say "  $map: using renderer sky"
-  if ! step "Optimizing textured map and collision for $map" node "$tools/shrink-map.mjs" "$map"; then return 1; fi
+  if ! step "Optimizing textured map and collision for $map" node "$tools/shrink-map.mjs" "$map"; then
+    return 1
+  fi
   step "Publishing map manifest for $map" node "$tools/manifest.mjs" "$map"
 }
 

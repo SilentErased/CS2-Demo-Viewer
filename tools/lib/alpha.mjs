@@ -6,6 +6,8 @@
 // dark fringes, filtering their edges against that black. fitTextures resizes every texture
 // first, colour and alpha apart, so the textureCompress that follows only encodes.
 import sharp from 'sharp';
+import { availableParallelism } from 'node:os';
+import { EXTTextureWebP } from '@gltf-transform/extensions';
 
 /** The size textureCompress's `resize: limit` gives a texture of `size` (gltf-transform's fitWithin). */
 export function fitWithin([w, h], [maxW, maxH]) {
@@ -133,4 +135,38 @@ export async function fitTextures(doc, limit) {
     fitted++;
   }
   return { fitted, alphaDropped };
+}
+
+export async function fit_local_textures(doc, limit, quality) {
+  const drawn = alphaTextures(doc);
+  const textures = doc.getRoot().listTextures().filter((texture) => texture.getImage());
+  if (!textures.length) return { alphaDropped: 0 };
+  let next = 0;
+  let alphaDropped = 0;
+  const convert = async () => {
+    while (next < textures.length) {
+      const texture = textures[next++];
+      const source = sharp(texture.getImage());
+      const meta = await source.metadata();
+      const [width, height] = fitWithin([meta.width, meta.height], limit).map((size) => Math.max(1, size));
+      const keep_alpha = meta.hasAlpha && drawn.has(texture);
+      let image;
+      if (keep_alpha && (width !== meta.width || height !== meta.height)) {
+        const pixels = await source.ensureAlpha().raw().toBuffer();
+        bleed(pixels, meta.width, meta.height);
+        const rgba = await resizeApart(pixels, meta.width, meta.height, width, height);
+        image = sharp(rgba, { raw: { width, height, channels: 4 } });
+      } else {
+        image = source;
+        if (!keep_alpha) {
+          if (meta.hasAlpha) alphaDropped++;
+          image = image.removeAlpha().resize(width, height, { fit: 'fill', kernel: 'lanczos3' });
+        }
+      }
+      texture.setImage(await image.webp({ quality, effort: 2 }).toBuffer()).setMimeType('image/webp');
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(textures.length, availableParallelism(), 4) }, convert));
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  return { alphaDropped };
 }

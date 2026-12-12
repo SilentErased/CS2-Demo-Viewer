@@ -85,6 +85,12 @@ dialog p { margin: 10px 0 0; font-size: 14px; line-height: 1.45; }
 .storage_paths { display: grid; gap: 7px; margin: 12px 0; color: #b0b0b0; font-size: 13px; }
 .storage_paths dt { color: #eee; font-weight: 500; }
 .storage_paths dd { margin: 0; overflow-wrap: anywhere; }
+.storage_usage { border: 1px solid #2d2d2d; border-radius: 5px; padding: 12px; margin: 16px 0; font-size: 13px; }
+.storage_usage h2 { margin: 0 0 6px; font-weight: 500; font-size: 15px; }
+.storage_usage p, .storage_usage details { color: #b0b0b0; margin: 6px 0 0; }
+.storage_usage summary { cursor: pointer; }
+.storage_usage_line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 5px 0; }
+.storage_usage details .storage_usage_line { margin-left: 15px; }
 .storage_groups { border: 1px solid #2d2d2d; border-radius: 5px; }
 .storage_row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid #2d2d2d; }
 .storage_row:last-child { border-bottom: 0; }

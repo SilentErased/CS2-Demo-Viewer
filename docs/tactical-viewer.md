@@ -89,7 +89,7 @@ The attachment’s original `server/`, `web/` and `gcbot/` applications retain t
 
 ## FACEIT
 
-Open `chrome://extensions`, enable Developer mode, and load the `extension/` directory as an unpacked extension. On a completed CS2 match room, choose **Analyze in 3D Viewer**. The bridge looks for demo links in the match controls and FACEIT responses, then submits the CDN URL to the companion. As a fallback it can invoke the match page’s download control and intercept a download whose filename begins with the selected match ID. The first valid URL is used for rooms listing multiple demos. If the match demo is unavailable, you can import a demo file from the local viewer once you have it.
+Open `chrome://extensions`, enable Developer mode and load the installed `%LOCALAPPDATA%\Programs\CS2 Tactical\extension` directory. Click **Reload** for an extension already loaded from that directory, then refresh the FACEIT tab. On a completed match room, choose **CS2Tactics - Watch Demo** below FACEIT's **Watch Demo**. The bridge submits the match CDN link to the companion and retries through Chrome if the direct connection fails. When FACEIT opens its download prompt, complete it in the match tab. Downloaded files can also be imported through the local demo library.
 
 The launch link works after an OS protocol association registers `cs2viewer://` to invoke the executable with the URL as its first positional argument. On Linux, a desktop entry can declare `MimeType=x-scheme-handler/cs2viewer;` and use an absolute executable path in its `Exec=` line followed by `%u`. Any flags, including an absolute `-assets` path, go before the URL argument. The companion opens the existing viewer if it is already running.
 

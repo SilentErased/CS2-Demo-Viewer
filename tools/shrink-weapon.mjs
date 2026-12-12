@@ -75,7 +75,7 @@ export async function shrinkWeapon(name, io, rip, log = () => {}) {
     meshopt({ encoder: MeshoptEncoder, ...PARAMS.meshopt }),
   );
   const bytes = await io.writeBinary(doc);
-  const gz = zlib.gzipSync(bytes, PARAMS.gzip);
+  const gz = zlib.gzipSync(bytes, process.env.CS2VIEWER_LOCAL_EXPORT === '1' ? { level: 1 } : PARAMS.gzip);
   const back = await io.readBinary(bytes);
   const trisOut = countTris(back);
   if (back.getRoot().listNodes().filter((n) => n.getMesh()).length === 0) throw new Error('the written GLB has no mesh node');

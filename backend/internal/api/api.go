@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bufio"
 	"compress/gzip"
 	"context"
 	"crypto/rand"
@@ -38,9 +39,10 @@ var valid_id = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,96}$`)
 var extension_origin = regexp.MustCompile(`^chrome-extension://[a-p]{32}$`)
 
 type status struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
-	Error string `json:"error,omitempty"`
+	ID             string `json:"id"`
+	State          string `json:"state"`
+	Error          string `json:"error,omitempty"`
+	RetryInBrowser bool   `json:"retry_in_browser,omitempty"`
 }
 
 type job struct {
@@ -75,7 +77,7 @@ func New(ctx context.Context, data, assets, port string, site fs.FS) (http.Handl
 		}
 		dir, _ := filepath.Abs(s.assets)
 		data_dir, _ := filepath.Abs(s.data)
-		send(w, 200, map[string]string{"assets": dir, "matches": data_dir})
+		send(w, 200, map[string]any{"assets": dir, "matches": data_dir, "asset_usage": setup.Usage()})
 	})
 	mux.HandleFunc("GET /api/matches/{id}/3d", func(w http.ResponseWriter, r *http.Request) {
 		match, _, ok := s.match(w, r)
@@ -98,6 +100,7 @@ func New(ctx context.Context, data, assets, port string, site fs.FS) (http.Handl
 		send(w, http.StatusOK, map[string]any{"status": "ok", "version": 1})
 	})
 	mux.HandleFunc("POST /api/import", s.import_demo)
+	mux.HandleFunc("GET /api/import/{id}/stream", s.stream_import)
 	mux.HandleFunc("GET /api/jobs/{id}", s.job_status)
 	mux.HandleFunc("GET /api/jobs/{id}/ws", s.watch)
 	mux.HandleFunc("GET /api/steam/identity", steam_identity)
@@ -273,12 +276,16 @@ func (s *Server) watch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) update(id, state, reason string) {
+	s.update_job(status{ID: id, State: state, Error: reason})
+}
+
+func (s *Server) update_job(next status) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	j := s.jobs[id]
+	j := s.jobs[next.ID]
 	close(j.changed)
 	j.changed = make(chan struct{})
-	j.status = status{ID: id, State: state, Error: reason}
+	j.status = next
 }
 
 func (s *Server) import_demo(w http.ResponseWriter, r *http.Request) {
@@ -320,41 +327,18 @@ func (s *Server) import_demo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.mu.Lock()
-	if existing := s.jobs[id]; existing != nil && existing.status.State != "failed" {
-		state := existing.status
-		s.mu.Unlock()
-		send(w, http.StatusAccepted, state)
-		return
-	}
-	if _, err := os.Stat(filepath.Join(s.data, id, "match.json")); err == nil {
-		s.mu.Unlock()
-		send(w, http.StatusOK, status{ID: id, State: "ready"})
-		return
-	}
-	select {
-	case s.slots <- struct{}{}:
-	default:
-		s.mu.Unlock()
-		fail(w, 429, "another demo is being imported")
-		return
-	}
-	j := &job{status: status{ID: id, State: "receiving"}, changed: make(chan struct{})}
-	s.jobs[id] = j
-	s.mu.Unlock()
-
-	dir, err := os.MkdirTemp(s.data, ".import-")
-	if err != nil {
-		<-s.slots
-		s.update(id, "failed", "could not create a temporary import")
-		fail(w, 500, "could not create a temporary import")
+	dir, initial, code := s.begin_import(id)
+	if dir == "" {
+		if initial.Error != "" {
+			fail(w, code, initial.Error)
+		} else {
+			send(w, code, initial)
+		}
 		return
 	}
 	if demo_url == "" {
 		if err := write_input(dir, r.Body); err != nil {
-			os.RemoveAll(dir)
-			s.update(id, "failed", "upload failed: "+err.Error())
-			<-s.slots
+			s.fail_upload(id, dir, "upload failed: "+err.Error())
 			var too_large *http.MaxBytesError
 			if errors.As(err, &too_large) {
 				fail(w, 413, "the upload exceeds 1024 MiB")
@@ -364,9 +348,46 @@ func (s *Server) import_demo(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	initial, _, _ := s.snapshot(id)
 	go s.process(id, dir, demo_url)
 	send(w, http.StatusAccepted, initial)
+}
+
+func (s *Server) begin_import(id string) (string, status, int) {
+	s.mu.Lock()
+	if existing := s.jobs[id]; existing != nil && existing.status.State != "failed" {
+		state := existing.status
+		s.mu.Unlock()
+		return "", state, http.StatusAccepted
+	}
+	if _, err := os.Stat(filepath.Join(s.data, id, "match.json")); err == nil {
+		s.mu.Unlock()
+		return "", status{ID: id, State: "ready"}, http.StatusOK
+	}
+	select {
+	case s.slots <- struct{}{}:
+	default:
+		s.mu.Unlock()
+		return "", status{ID: id, State: "failed", Error: "another demo is being imported"}, http.StatusTooManyRequests
+	}
+	j := &job{status: status{ID: id, State: "receiving"}, changed: make(chan struct{})}
+	s.jobs[id] = j
+	s.mu.Unlock()
+
+	dir, err := os.MkdirTemp(s.data, ".import-")
+	if err != nil {
+		message := "could not create a temporary import"
+		s.fail_upload(id, "", message)
+		return "", status{ID: id, State: "failed", Error: message}, http.StatusInternalServerError
+	}
+	return dir, status{ID: id, State: "receiving"}, http.StatusAccepted
+}
+
+func (s *Server) fail_upload(id, dir, message string) {
+	if dir != "" {
+		os.RemoveAll(dir)
+	}
+	<-s.slots
+	s.update(id, "failed", message)
 }
 
 func write_input(dir string, data io.Reader) error {
@@ -379,14 +400,19 @@ func write_input(dir string, data io.Reader) error {
 }
 
 func (s *Server) process(id, dir, demo_url string) {
-	defer func() { <-s.slots }()
-	defer os.RemoveAll(dir)
+	var download_error error
+	defer func() {
+		os.RemoveAll(dir)
+		<-s.slots
+		if download_error != nil {
+			s.update_job(status{ID: id, State: "failed", Error: download_error.Error(), RetryInBrowser: true})
+		}
+	}()
 	ctx, cancel := context.WithTimeout(s.context, 25*time.Minute)
 	defer cancel()
 	if demo_url != "" {
 		s.update(id, "downloading", "")
-		if err := download(ctx, demo_url, dir); err != nil {
-			s.update(id, "failed", err.Error())
+		if download_error = download(ctx, demo_url, dir); download_error != nil {
 			return
 		}
 	}
@@ -417,16 +443,25 @@ func (s *Server) process(id, dir, demo_url string) {
 }
 
 func faceit_url(raw string) (*url.URL, error) {
+	u, err := faceit_cdn_url(raw)
+	if err != nil {
+		return nil, err
+	}
+	path := strings.ToLower(u.Path)
+	if !strings.HasSuffix(path, ".dem") && !strings.HasSuffix(path, ".dem.gz") && !strings.HasSuffix(path, ".dem.zst") {
+		return nil, fmt.Errorf("expected a .dem, .dem.gz or .dem.zst file on FACEIT's CDN")
+	}
+	return u, nil
+}
+
+func faceit_cdn_url(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || (u.Port() != "" && u.Port() != "443") {
 		return nil, fmt.Errorf("expected an HTTPS FACEIT demo URL")
 	}
 	host := strings.ToLower(u.Hostname())
-	if (host != "faceit-cdn.net" && !strings.HasSuffix(host, ".faceit-cdn.net")) ||
-		(!strings.HasSuffix(strings.ToLower(u.Path), ".dem") &&
-			!strings.HasSuffix(strings.ToLower(u.Path), ".dem.gz") &&
-			!strings.HasSuffix(strings.ToLower(u.Path), ".dem.zst")) {
-		return nil, fmt.Errorf("expected a .dem, .dem.gz or .dem.zst file on FACEIT's CDN")
+	if host != "faceit-cdn.net" && !strings.HasSuffix(host, ".faceit-cdn.net") {
+		return nil, fmt.Errorf("expected a download on FACEIT's CDN")
 	}
 	return u, nil
 }
@@ -440,7 +475,7 @@ func download(ctx context.Context, raw, dir string) error {
 	defer transport.CloseIdleConnections()
 	transport.Proxy = nil
 	transport.DisableCompression = true
-	transport.ResponseHeaderTimeout = 30 * time.Second
+	transport.ResponseHeaderTimeout = 15 * time.Second
 	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -450,13 +485,15 @@ func download(ctx context.Context, raw, dir string) error {
 		if err != nil {
 			return nil, err
 		}
-		dialer := net.Dialer{Timeout: 15 * time.Second}
+		dial_ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		dialer := net.Dialer{Timeout: 4 * time.Second}
 		for _, address := range resolved {
 			ip := address.Unmap()
 			if !ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) {
 				continue
 			}
-			conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+			conn, err := dialer.DialContext(dial_ctx, network, net.JoinHostPort(ip.String(), port))
 			if err == nil {
 				return conn, nil
 			}
@@ -467,13 +504,14 @@ func download(ctx context.Context, raw, dir string) error {
 		if len(via) > 4 {
 			return fmt.Errorf("too many demo redirects")
 		}
-		_, err := faceit_url(req.URL.String())
+		_, err := faceit_cdn_url(req.URL.String())
 		return err
 	}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return fmt.Errorf("could not prepare FACEIT download")
 	}
+	req.Header.Set("Accept", "application/octet-stream, */*")
 	res, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("could not reach the FACEIT demo CDN")
@@ -485,7 +523,12 @@ func download(ctx context.Context, raw, dir string) error {
 	if res.ContentLength > storage.MaxUpload {
 		return fmt.Errorf("FACEIT demo exceeds 1024 MiB")
 	}
-	return write_input(dir, res.Body)
+	body := bufio.NewReader(res.Body)
+	magic, err := body.Peek(8)
+	if err != nil || !storage.DemoSignature(magic) {
+		return fmt.Errorf("FACEIT CDN did not return a valid demo or compressed archive")
+	}
+	return write_input(dir, body)
 }
 
 func (s *Server) match(w http.ResponseWriter, r *http.Request) (model.Match, string, bool) {
