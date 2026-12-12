@@ -82,12 +82,15 @@
   const labels = {
     receiving: 'Sending demo to CS2 Tactical…',
     downloading: 'Downloading demo…',
+    native_downloading: 'FACEIT is downloading the demo in Chrome…',
     browser_download: 'Downloading demo through Chrome…',
     browser_upload: 'Sending demo from Chrome…',
+    local_upload: 'Importing the demo from Chrome Downloads…',
     parsing: 'Parsing demo…'
   }
 
-  button.addEventListener('click', async () => {
+  button.addEventListener('click', async (event) => {
+    if (!event.isTrusted) return
     const id = match_id()
     if (!id) return
     button.disabled = true
@@ -109,6 +112,16 @@
           return
         }
         if (current?.state === 'ready') { status.textContent = 'Viewer opened.'; return }
+        if (current?.state === 'download_access') {
+          const settings = document.createElement('button')
+          settings.type = 'button'
+          settings.textContent = 'Extension settings'
+          settings.addEventListener('click', (event) => {
+            if (event.isTrusted) void chrome.runtime.sendMessage({ type: 'cs2viewer_file_settings', id })
+          })
+          status.replaceChildren('Demo found in Downloads. Turn on “Allow access to file URLs”, then refresh FACEIT and click Watch Demo again. ', settings)
+          return
+        }
         const download = native_download()
         if (!native && download && ['need_download', 'browser_failed'].includes(current?.state)) {
           native = true

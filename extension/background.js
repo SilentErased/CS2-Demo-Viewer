@@ -73,7 +73,8 @@ function next_upload_status(socket, signal) {
   })
 }
 
-async function send_demo(id, body, transfer, signal) {
+async function send_demo(id, body, signal) {
+  signal.throwIfAborted()
   const endpoint = new URL('/api/import/' + encodeURIComponent(id) + '/stream', companion)
   endpoint.protocol = 'ws:'
   const socket = new WebSocket(endpoint)
@@ -81,7 +82,6 @@ async function send_demo(id, body, transfer, signal) {
   try {
     const initial = await next_upload_status(socket, signal)
     if (initial.state !== 'receiving') return initial
-    transfer.state = 'browser_upload'
     let received = 0
     for (;;) {
       const { value, done } = await reader.read()
@@ -106,35 +106,79 @@ async function send_demo(id, body, transfer, signal) {
   }
 }
 
-async function transfer_demo(id, url, transfer) {
-  const controller = new AbortController()
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60 * 1000)])
+async function transfer_demo(id, url, transfer, signal) {
+  let response
   try {
-    let response
-    try {
-      response = await fetch(url, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal })
-    } catch { throw new Error('Chrome could not reach the FACEIT demo CDN.') }
-    if (!response.ok) throw new Error('FACEIT CDN returned HTTP ' + response.status + ' in Chrome.')
-    if (!cdn_url(response.url)) throw new Error('FACEIT redirected the download outside its demo CDN.')
-    if (Number(response.headers.get('content-length')) > max_demo_bytes) throw new Error('The demo exceeds 1024 MiB.')
-    if (!response.body || /text\/html|application\/json/i.test(response.headers.get('content-type') ?? '')) {
-      throw new Error('FACEIT returned a web page instead of a demo.')
-    }
-    return await send_demo(id, response.body, transfer, signal)
-  } finally { controller.abort() }
+    response = await fetch(url, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal })
+  } catch { throw new Error('Chrome could not reach the FACEIT demo CDN.') }
+  if (!response.ok) throw new Error('FACEIT CDN returned HTTP ' + response.status + ' in Chrome.')
+  if (!cdn_url(response.url)) throw new Error('FACEIT redirected the download outside its demo CDN.')
+  if (Number(response.headers.get('content-length')) > max_demo_bytes) throw new Error('The demo exceeds 1024 MiB.')
+  if (!response.body || /text\/html|application\/json/i.test(response.headers.get('content-type') ?? '')) {
+    throw new Error('FACEIT returned a web page instead of a demo.')
+  }
+  transfer.state = 'browser_upload'
+  return send_demo(id, response.body, signal)
 }
 
 function browser_import(id, url) {
-  if (transfers.has(id)) return transfers.get(id)
-  const transfer = { state: 'browser_download' }
+  return start_transfer(id, url, 'browser_download', (transfer, signal) => transfer_demo(id, url, transfer, signal))
+}
+
+function start_transfer(id, source, state, send) {
+  const previous = transfers.get(id)
+  if (previous && previous.source === source) return previous
+  if (previous && !previous.finished && previous.state !== 'browser_failed') {
+    if (state !== 'local_upload' || previous.state !== 'browser_download') return previous
+    previous.cancel()
+  }
+  const controller = new AbortController()
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10 * 60 * 1000)])
+  const transfer = { state, source }
+  Object.defineProperty(transfer, 'cancel', { value: () => controller.abort() })
   transfers.set(id, transfer)
-  void transfer_demo(id, url, transfer).then(() => {
-    if (transfers.get(id) === transfer) transfers.delete(id)
+  void send(transfer, signal).then(() => {
+    transfer.finished = true
   }, (error) => {
     transfer.state = 'browser_failed'
     transfer.error = error.message
-  })
+  }).finally(() => controller.abort())
   return transfer
+}
+
+async function room_download(id) {
+  const filename_regex = String.raw`(?i)(^|[/\\])${id}(?:-[a-z0-9_-]+)?(?: \([0-9]+\))?\.dem(?: \([0-9]+\))?(?:\.(?:zst|gz|bz2))?(?:\.crdownload)?$`
+  const items = await chrome.downloads.search({ filenameRegex: filename_regex, orderBy: ['-startTime'], limit: 20 })
+  return items.find((item) => item.state === 'complete' && item.exists) ??
+    items.find((item) => item.state === 'in_progress')
+}
+
+function file_url(filename) {
+  const path = filename.replaceAll('\\', '/')
+  if (path.startsWith('//') || (!path.startsWith('/') && !/^[a-z]:\//i.test(path))) {
+    throw new Error('Chrome could not open the downloaded demo from its current folder.')
+  }
+  const encoded = path.split('/').map((part, index) =>
+    index === 0 && /^[a-z]:$/i.test(part) ? part : encodeURIComponent(part)).join('/')
+  return 'file://' + (encoded.startsWith('/') ? encoded : '/' + encoded)
+}
+
+async function use_download(id) {
+  const item = await room_download(id)
+  if (!item) return null
+  if (item.state === 'in_progress') return { state: 'native_downloading' }
+  if (!await chrome.extension.isAllowedFileSchemeAccess()) return { state: 'download_access' }
+  if (item.fileSize > max_demo_bytes) return { state: 'download_failed', error: 'The downloaded demo exceeds 1024 MiB.' }
+  return start_transfer(id, item.id, 'local_upload', async (_transfer, signal) => {
+    let file
+    try {
+      file = await fetch(file_url(item.filename), { signal })
+      if (!file.ok || !file.body) throw new Error()
+    } catch {
+      throw new Error('Chrome found the demo in Downloads but could not read the file. Check that it is still on disk.')
+    }
+    return send_demo(id, file.body, signal)
+  })
 }
 
 async function open_viewer(id) {
@@ -184,11 +228,13 @@ async function analyze(id, url) {
   const existing = await current_status(id)
   if (existing.state === 'ready') { await open_viewer(id); return existing }
   const transfer = transfers.get(id)
-  if (transfer && transfer.state !== 'browser_failed') return transfer
+  if (transfer && !transfer.finished && transfer.state !== 'browser_failed') return transfer
   transfers.delete(id)
+  if (['parsing', 'downloading', 'receiving'].includes(existing.state)) return existing
+  const saved = await use_download(id)
+  if (saved) return saved
   const valid = demo_url(url) ?? await lookup(id)
   await save_task({ id, url: valid, expires: Date.now() + 30 * 60 * 1000 })
-  if (['parsing', 'downloading', 'receiving'].includes(existing.state)) return existing
   if (!valid) return { state: 'need_download' }
   if (can_use_browser(existing)) return browser_import(id, valid)
   return submit(id, valid)
@@ -198,6 +244,16 @@ async function status(id, url, native) {
   const previous = await current_status(id)
   if (previous.state === 'ready') { await open_viewer(id); return previous }
   if (previous.state === 'offline') return previous
+  const transfer = transfers.get(id)
+  if (transfer && !transfer.finished && ['browser_upload', 'local_upload'].includes(transfer.state)) return transfer
+  if (['parsing', 'downloading', 'receiving'].includes(previous.state)) return previous
+  if (transfer?.finished) return previous
+  if (!transfer || typeof transfer.source === 'string') {
+    const saved = await use_download(id)
+    if (saved) return saved
+  } else {
+    return { state: 'download_failed', error: transfer.error }
+  }
   const task = await task_for(id)
   if (!task) return previous
   const valid = demo_url(url)
@@ -206,7 +262,6 @@ async function status(id, url, native) {
     if (transfers.get(id)?.state === 'browser_failed') transfers.delete(id)
     if (previous.state === 'missing' || previous.state === 'failed') return browser_import(id, valid)
   }
-  const transfer = transfers.get(id)
   if (transfer) return transfer
   if (can_use_browser(previous) && task.url) return browser_import(id, task.url)
   if (valid && (previous.state === 'missing' || (native && previous.state === 'failed'))) {
@@ -219,30 +274,12 @@ async function status(id, url, native) {
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (!faceit_sender(sender, message?.id)) return false
+  if (message.type === 'cs2viewer_file_settings') {
+    chrome.tabs.create({ url: 'chrome://extensions/?id=' + chrome.runtime.id }).then(() => respond(true), () => respond(false))
+    return true
+  }
   const operation = message.type === 'cs2viewer_analyze' ? analyze : message.type === 'cs2viewer_status' ? status : null
   if (!operation) return false
   operation(message.id, message.url, message.native === true).then(respond, (error) => respond({ state: 'failed', error: error.message }))
   return true
-})
-
-async function observe_download(item) {
-  const url = demo_url(item.finalUrl) ?? demo_url(item.url)
-  if (!url) return
-  const pathname = new URL(url).pathname
-  const tasks = Object.entries(await chrome.storage.session.get(null))
-    .filter(([key, task]) => key.startsWith(pending_prefix) && task.expires > Date.now())
-    .map(([, task]) => task)
-  const task = tasks.find(({ id }) => pathname.split('/').some((part) => part === id || part.startsWith(id + '-') || part.startsWith(id + '.')))
-  if (!task) return
-  const state = await current_status(task.id)
-  if (state.state !== 'missing' && !can_use_browser(state)) return
-  await save_task({ ...task, url })
-  if (transfers.get(task.id)?.state === 'browser_failed' && task.url !== url) transfers.delete(task.id)
-  browser_import(task.id, url)
-}
-
-chrome.downloads.onCreated.addListener((item) => { void observe_download(item).catch(() => {}) })
-chrome.downloads.onChanged.addListener((change) => {
-  if (!change.finalUrl && !change.filename) return
-  void chrome.downloads.search({ id: change.id }).then(([item]) => item && observe_download(item)).catch(() => {})
 })
